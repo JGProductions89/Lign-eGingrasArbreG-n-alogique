@@ -685,6 +685,15 @@
     <button id="resetView" class="control-btn px-3 h-9 rounded-full flex items-center justify-center text-xs font-medium" aria-label="Centrer l'arbre" title="Recentrer la vue">
       Centrer
     </button>
+    <div class="w-px h-5 mx-1" style="background: var(--border);"></div>
+    <button id="fullscreenBtn" class="control-btn w-9 h-9 rounded-full flex items-center justify-center" aria-label="Activer le plein écran" title="Activer le plein écran" aria-pressed="false">
+      <svg id="fullscreenEnterIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3m8 0h3a2 2 0 002-2v-3"/>
+      </svg>
+      <svg id="fullscreenExitIcon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3v3a2 2 0 01-2 2H3m18 0h-3a2 2 0 01-2-2V3m0 18v-3a2 2 0 012-2h3M3 16h3a2 2 0 012 2v3"/>
+      </svg>
+    </button>
   </div>
 
   <!-- Vue Statistiques -->
@@ -936,6 +945,17 @@
     const timelinePanel = document.getElementById('timelinePanel');
     const comparePanel = document.getElementById('comparePanel');
     const zoomControls = document.getElementById('zoomControls');
+    const fullscreenButton = document.getElementById('fullscreenBtn');
+
+    function updateFullscreenButton() {
+      const isFullscreen = Boolean(document.fullscreenElement);
+      const label = isFullscreen ? 'Quitter le plein écran' : 'Activer le plein écran';
+      fullscreenButton.setAttribute('aria-label', label);
+      fullscreenButton.setAttribute('title', label);
+      fullscreenButton.setAttribute('aria-pressed', String(isFullscreen));
+      document.getElementById('fullscreenEnterIcon').classList.toggle('hidden', isFullscreen);
+      document.getElementById('fullscreenExitIcon').classList.toggle('hidden', !isFullscreen);
+    }
 
     // Utilitaire Toast
     function showToast(message) {
@@ -1656,6 +1676,20 @@
 
     // Configuration des écouteurs d'événements
     function setupEventListeners() {
+      fullscreenButton.addEventListener('click', async () => {
+        try {
+          if (document.fullscreenElement) {
+            await document.exitFullscreen();
+          } else {
+            await document.documentElement.requestFullscreen();
+          }
+        } catch (error) {
+          console.error('Impossible de modifier le mode plein écran.', error);
+          showToast('Impossible de modifier le mode plein écran.');
+        }
+      });
+      document.addEventListener('fullscreenchange', updateFullscreenButton);
+
       // Panneau latéral gauche
       document.getElementById('menuToggle').addEventListener('click', () => {
         closeAllPanels();
