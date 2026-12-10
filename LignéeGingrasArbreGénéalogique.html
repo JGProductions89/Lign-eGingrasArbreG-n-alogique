@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lignée Gingras - Arbre Généalogique</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f0d0a;
+      --bg-subtle: #1a1714;
+      --fg: #f5f0e8;
+      --muted: #8a8279;
+      --accent: #c9a227;
+      --accent-glow: rgba(201, 162, 39, 0.3);
+      --card: #1e1b17;
+      --card-hover: #262219;
+      --border: #2e2a24;
+      --line: #3d3830;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      overflow: hidden;
+      margin: 0;
+    }
+
+    .font-display {
+      font-family: 'Cormorant Garamond', serif;
+    }
+
+    .bg-texture {
+      background: 
+        radial-gradient(ellipse at 20% 20%, rgba(201, 162, 39, 0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(201, 162, 39, 0.04) 0%, transparent 50%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg-subtle) 100%);
+    }
+
+    .noise::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      opacity: 0.03;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .tree-viewport {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .tree-viewport.dragging {
+      cursor: grabbing;
+    }
+
+    .tree-node {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+    }
+
+    .tree-node.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .node-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      transition: all 0.25s ease;
+      cursor: pointer;
+    }
+
+    .node-card:hover {
+      background: var(--card-hover);
+      border-color: var(--accent);
+      box-shadow: 0 0 25px var(--accent-glow);
+      transform: translateY(-2px);
+    }
+
+    .node-card.selected {
+      border-color: var(--accent);
+      background: var(--card-hover);
+      box-shadow: 0 0 35px var(--accent-glow);
+    }
+
+    .node-card.highlighted {
+      border-color: var(--accent);
+      background: var(--card-hover);
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .node-card.dimmed {
+      opacity: 0.28;
+    }
+
+    .tree-line {
+      stroke: var(--line);
+      stroke-width: 2;
+      fill: none;
+      transition: stroke 0.3s ease, stroke-width 0.3s ease, opacity 0.3s ease;
+    }
+
+    .tree-line.highlighted {
+      stroke: var(--accent);
+      stroke-width: 3;
+    }
+
+    .tree-line.dimmed {
+      opacity: 0.2;
+    }
+
+    .panel {
+      transform: translateX(100%);
+      transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .panel.open {
+      transform: translateX(0);
+    }
+
+    .panel-left {
+      transform: translateX(-100%);
+      transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .panel-left.open {
+      transform: translateX(0);
+    }
+
+    .search-input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      transition: all 0.25s ease;
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .control-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      transition: all 0.2s ease;
+    }
+
+    .control-btn:hover {
+      background: var(--card-hover);
+      border-color: var(--accent);
+    }
+
+    .control-btn:active {
+      transform: scale(0.96);
+    }
+
+    .control-btn.active {
+      background: var(--accent);
+      color: var(--bg);
+      border-color: var(--accent);
+    }
+
+    .generation-badge {
+      background: linear-gradient(135deg, var(--accent) 0%, #a88620 100%);
+      color: var(--bg);
+    }
+
+    .modal-overlay {
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.25s ease;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-content {
+      transform: scale(0.94) translateY(16px);
+      transition: transform 0.25s ease;
+    }
+
+    .modal-overlay.open .modal-content {
+      transform: scale(1) translateY(0);
+    }
+
+    input, select, textarea {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      border-radius: 8px;
+      padding: 10px 14px;
+      transition: border-color 0.2s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .tab-btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      color: var(--muted);
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: var(--bg);
+    }
+
+    .tab-btn:not(.active):hover {
+      background: var(--card-hover);
+      color: var(--fg);
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .progress-bar {
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent) 0%, #a88620 100%);
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--muted);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tree-node, .panel, .panel-left, .modal-content, .control-btn, .node-card {
+        transition: none;
+      }
+      .tree-node {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    .node-card:focus-visible, .control-btn:focus-visible, .tab-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .horizontal .tree-node {
+      transform: translateX(-20px);
+    }
+
+    .horizontal .tree-node.visible {
+      transform: translateX(0);
+    }
+
+    @media print {
+      header, #sidePanel, #zoomControls, #detailPanel, #comparePanel, #modalOverlay {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        overflow: visible !important;
+      }
+    }
+
+    /* Utilitaires de mise en page autonomes (remplace le CDN Tailwind) */
+    .hidden { display: none !important; }
+    .block { display: block; }
+    .flex { display: flex; }
+    .inline-flex { display: inline-flex; }
+    .grid { display: grid; }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .justify-center { justify-content: center; }
+    .text-center { text-align: center; }
+    .text-left { text-align: left; }
+    .flex-1 { flex: 1 1 0%; }
+    .flex-wrap { flex-wrap: wrap; }
+    .shrink-0 { flex-shrink: 0; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .resize-none { resize: none; }
+    .cursor-pointer { cursor: pointer; }
+    .pointer-events-none { pointer-events: none; }
+    .select-none { user-select: none; }
+    .select-text { user-select: text; }
+
+    .fixed { position: fixed; }
+    .absolute { position: absolute; }
+    .relative { position: relative; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .top-0 { top: 0; }
+    .left-0 { left: 0; }
+    .right-0 { right: 0; }
+    .bottom-6 { bottom: 1.5rem; }
+    .bottom-20 { bottom: 5rem; }
+    .top-2 { top: 0.5rem; }
+    .bottom-2 { bottom: 0.5rem; }
+    .top-4 { top: 1rem; }
+    .top-1\/2 { top: 50%; }
+    .left-3 { left: 0.75rem; }
+    .right-2\.5 { right: 0.625rem; }
+    .left-1\/2 { left: 50%; }
+    .-left-\[9px\] { left: -9px; }
+    .-translate-y-1\/2 { transform: translateY(-50%); }
+    .-translate-x-1\/2 { transform: translateX(-50%); }
+    .opacity-0 { opacity: 0; }
+    .opacity-75 { opacity: 0.75; }
+    .hover\:opacity-100:hover { opacity: 1; }
+    .hover\:bg-white\/10:hover { background-color: rgba(255, 255, 255, 0.1); }
+    .transition-opacity { transition-property: opacity; transition-duration: 300ms; }
+    .transition-all { transition-property: all; transition-duration: 300ms; }
+    .duration-300 { transition-duration: 300ms; }
+    .shadow-xl { box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5); }
+    .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75); }
+
+    .z-20 { z-index: 20; }
+    .z-25 { z-index: 25; }
+    .z-30 { z-index: 30; }
+    .z-35 { z-index: 35; }
+    .z-40 { z-index: 40; }
+    .z-50 { z-index: 50; }
+
+    .w-full { width: 100%; }
+    .h-full { height: 100%; }
+    .w-screen { width: 100vw; }
+    .h-screen { height: 100vh; }
+    .w-72 { width: 18rem; }
+    .w-36 { width: 9rem; }
+    .w-4 { width: 1rem; }
+    .h-4 { height: 1rem; }
+    .w-5 { width: 1.25rem; }
+    .h-5 { height: 1.25rem; }
+    .w-9 { width: 2.25rem; }
+    .h-9 { height: 2.25rem; }
+    .w-10 { width: 2.5rem; }
+    .h-10 { height: 2.5rem; }
+    .h-14 { height: 3.5rem; }
+    .h-24 { height: 6rem; }
+    .h-5 { height: 1.25rem; }
+    .w-px { width: 1px; }
+    .min-w-\[48px\] { min-width: 48px; }
+    .max-w-xs { max-width: 20rem; }
+    .max-w-sm { max-width: 24rem; }
+    .max-w-lg { max-width: 32rem; }
+    .max-w-3xl { max-width: 48rem; }
+    .max-w-5xl { max-width: 64rem; }
+    .max-w-7xl { max-width: 80rem; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .overflow-hidden { overflow: hidden; }
+    .overflow-y-auto { overflow-y: auto; }
+
+    .p-1 { padding: 0.25rem; }
+    .p-3 { padding: 0.75rem; }
+    .p-3\.5 { padding: 0.875rem; }
+    .p-4 { padding: 1rem; }
+    .p-6 { padding: 1.5rem; }
+    .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+    .pl-6 { padding-left: 1.5rem; }
+    .pl-9 { padding-left: 2.25rem; }
+    .pt-1 { padding-top: 0.25rem; }
+    .pt-3 { padding-top: 0.75rem; }
+    .pt-6 { padding-top: 1.5rem; }
+    .pt-24 { padding-top: 6rem; }
+    .pb-8 { padding-bottom: 2rem; }
+    .pb-12 { padding-bottom: 3rem; }
+
+    .m-0 { margin: 0; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .mt-2 { margin-top: 0.5rem; }
+    .mt-3 { margin-top: 0.75rem; }
+    .mt-4 { margin-top: 1rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+    .mb-2 { margin-bottom: 0.5rem; }
+    .mb-3 { margin-bottom: 0.75rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .mb-5 { margin-bottom: 1.25rem; }
+    .mb-6 { margin-bottom: 1.5rem; }
+    .mb-8 { margin-bottom: 2rem; }
+    .mr-2 { margin-right: 0.5rem; }
+    .mx-1 { margin-left: 0.25rem; margin-right: 0.25rem; }
+
+    .gap-1 { gap: 0.25rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-4 { gap: 1rem; }
+    .gap-6 { gap: 1.5rem; }
+    .space-y-2 > * + * { margin-top: 0.5rem; }
+    .space-y-3 > * + * { margin-top: 0.75rem; }
+    .space-y-4 > * + * { margin-top: 1rem; }
+    .space-y-6 > * + * { margin-top: 1.5rem; }
+
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-full { border-radius: 9999px; }
+    .border-t { border-top-width: 1px; border-top-style: solid; }
+    .border-l-2 { border-left-width: 2px; border-left-style: solid; }
+    .border-2 { border-width: 2px; border-style: solid; }
+    .underline { text-decoration: underline; }
+    .italic { font-style: italic; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .uppercase { text-transform: uppercase; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .leading-tight { line-height: 1.25; }
+    .leading-snug { line-height: 1.375; }
+    .leading-relaxed { line-height: 1.625; }
+
+    .text-\[11px\] { font-size: 11px; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+    .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+
+    .bg-gradient-to-b {
+      background-image: linear-gradient(to bottom, #0f0d0a, rgba(15, 13, 10, 0.9), transparent);
+    }
+    .bg-black\/50 { background-color: rgba(0, 0, 0, 0.5); }
+
+    @media (min-width: 640px) {
+      .sm\:block { display: block; }
+      .sm\:w-48 { width: 12rem; }
+    }
+
+    @media (min-width: 768px) {
+      .md\:flex { display: flex; }
+      .md\:hidden { display: none !important; }
+      .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .md\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .md\:w-56 { width: 14rem; }
+      .md\:w-96 { width: 24rem; }
+      .md\:w-\[540px\] { width: 540px; }
+      .md\:px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+      .md\:p-8 { padding: 2rem; }
+      .md\:pt-20 { padding-top: 5rem; }
+      .md\:text-2xl { font-size: 1.5rem; line-height: 2rem; }
+      .md\:text-4xl { font-size: 2.25rem; line-height: 2.5rem; }
+    }
+  </style>
+</head>
+<body class="h-screen w-screen bg-texture noise select-none">
+
+  <!-- En-tête -->
+  <header class="fixed top-0 left-0 right-0 z-30 px-4 py-3 md:px-6 bg-gradient-to-b from-[#0f0d0a] via-[#0f0d0a]/90 to-transparent">
+    <div class="flex items-center justify-between max-w-7xl mx-auto gap-2">
+      <div class="flex items-center gap-3">
+        <button id="menuToggle" class="control-btn w-10 h-10 rounded-full flex items-center justify-center shrink-0" aria-label="Ouvrir le menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <div>
+          <h1 class="font-display text-xl md:text-2xl font-bold tracking-tight leading-tight" style="color: var(--fg);">Lignée Gingras</h1>
+          <p class="text-xs hidden sm:block" style="color: var(--muted);">Arbre généalogique interactif (1638 – Présent)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Sélecteur de vue (Desktop) -->
+        <div class="hidden md:flex items-center gap-1 mr-2 p-1 rounded-xl" style="background: var(--card); border: 1px solid var(--border);">
+          <button id="viewTree" class="tab-btn active text-sm">Arbre</button>
+          <button id="viewTimeline" class="tab-btn text-sm">Timeline</button>
+          <button id="viewStats" class="tab-btn text-sm">Stats</button>
+        </div>
+
+        <!-- Recherche -->
+        <div class="relative">
+          <input 
+            type="text" 
+            id="searchInput"
+            placeholder="Rechercher..."
+            class="search-input w-36 sm:w-48 md:w-56 px-4 py-2 pl-9 rounded-full text-sm"
+            aria-label="Rechercher un membre"
+          >
+          <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" style="color: var(--muted);" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-xs px-1.5 py-0.5 rounded-full hover:bg-white/10" style="color: var(--muted);" aria-label="Effacer la recherche">✕</button>
+        </div>
+
+        <!-- Ajouter un membre -->
+        <button id="addMemberBtn" class="control-btn w-10 h-10 rounded-full flex items-center justify-center shrink-0" aria-label="Ajouter un membre" title="Ajouter un membre">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Sélecteur de vue (Mobile) -->
+    <div class="flex md:hidden items-center justify-center gap-1 mt-2 p-1 rounded-xl max-w-xs mx-auto" style="background: var(--card); border: 1px solid var(--border);">
+      <button id="viewTreeMobile" class="tab-btn active text-xs flex-1">Arbre</button>
+      <button id="viewTimelineMobile" class="tab-btn text-xs flex-1">Timeline</button>
+      <button id="viewStatsMobile" class="tab-btn text-xs flex-1">Stats</button>
+    </div>
+  </header>
+
+  <!-- Panneau latéral gauche -->
+  <aside id="sidePanel" class="panel-left fixed top-0 left-0 h-full w-72 z-40 overflow-y-auto pt-6 pb-8 px-5 shadow-2xl" style="background: var(--bg-subtle); border-right: 1px solid var(--border);">
+    <div class="flex items-center justify-between mb-6">
+      <span class="font-display text-xl font-bold" style="color: var(--accent);">Options & Filtres</span>
+      <button id="closeSidePanel" class="control-btn w-9 h-9 rounded-full flex items-center justify-center" aria-label="Fermer le menu">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Filtres -->
+    <div class="mb-6">
+      <h3 class="text-xs font-semibold uppercase tracking-wider mb-3" style="color: var(--muted);">Filtres</h3>
+      
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs mb-1 block" style="color: var(--muted);">Génération</label>
+          <select id="filterGeneration" class="w-full text-sm">
+            <option value="">Toutes</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs mb-1 block" style="color: var(--muted);">Période</label>
+          <select id="filterPeriod" class="w-full text-sm">
+            <option value="">Toutes</option>
+            <option value="1600-1700">1600 - 1700</option>
+            <option value="1700-1800">1700 - 1800</option>
+            <option value="1800-1900">1800 - 1900</option>
+            <option value="1900-2000">1900 - 2000</option>
+            <option value="2000-2100">2000 - Présent</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs mb-1 block" style="color: var(--muted);">Statut</label>
+          <select id="filterStatus" class="w-full text-sm">
+            <option value="">Tous</option>
+            <option value="living">Vivants</option>
+            <option value="deceased">Décédés</option>
+          </select>
+        </div>
+
+        <button id="resetFiltersBtn" class="text-xs underline pt-1 block" style="color: var(--accent);">Réinitialiser les filtres</button>
+      </div>
+    </div>
+
+    <!-- Affichage -->
+    <div class="mb-6">
+      <h3 class="text-xs font-semibold uppercase tracking-wider mb-3" style="color: var(--muted);">Affichage de l'arbre</h3>
+      
+      <div class="space-y-2">
+        <button id="toggleOrientation" class="control-btn w-full px-4 py-2.5 rounded-lg text-sm flex items-center justify-between">
+          <span>Orientation</span>
+          <span id="orientationLabel" class="font-medium" style="color: var(--accent);">Vertical</span>
+        </button>
+
+        <button id="toggleLines" class="control-btn w-full px-4 py-2.5 rounded-lg text-sm flex items-center justify-between">
+          <span>Lignes de lignée</span>
+          <span id="linesLabel" class="font-medium" style="color: var(--accent);">Affichées</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Comparaison -->
+    <div class="mb-6">
+      <h3 class="text-xs font-semibold uppercase tracking-wider mb-3" style="color: var(--muted);">Analyse</h3>
+      <button id="compareBtn" class="control-btn w-full px-4 py-2.5 rounded-lg text-sm flex items-center justify-center gap-2">
+        <svg class="w-4 h-4" style="color: var(--accent);" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+        Comparer deux membres
+      </button>
+    </div>
+
+    <!-- Actions -->
+    <div class="mb-6">
+      <h3 class="text-xs font-semibold uppercase tracking-wider mb-3" style="color: var(--muted);">Données & Export</h3>
+      
+      <div class="space-y-2">
+        <button id="exportBtn" class="control-btn w-full px-4 py-2.5 rounded-lg text-sm flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          Exporter JSON
+        </button>
+
+        <label class="control-btn w-full px-4 py-2.5 rounded-lg text-sm flex items-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          Importer JSON
+          <input type="file" id="importInput" accept=".json" class="hidden">
+        </label>
+
+        <button id="printBtn" class="control-btn w-full px-4 py-2.5 rounded-lg text-sm flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+          </svg>
+          Imprimer
+        </button>
+
+        <button id="resetDataBtn" class="control-btn w-full px-4 py-2.5 rounded-lg text-sm flex items-center gap-2 mt-4" style="color: var(--danger);">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          Réinitialiser l'arbre d'origine
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Contrôles de zoom (Vue Arbre uniquement) -->
+  <div id="zoomControls" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full shadow-xl" style="background: var(--card); border: 1px solid var(--border);">
+    <button id="zoomOut" class="control-btn w-9 h-9 rounded-full flex items-center justify-center" aria-label="Dézoomer" title="Dézoomer">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
+      </svg>
+    </button>
+    <span id="zoomLevel" class="text-xs font-medium px-2 min-w-[48px] text-center" style="color: var(--muted);">100%</span>
+    <button id="zoomIn" class="control-btn w-9 h-9 rounded-full flex items-center justify-center" aria-label="Zoomer" title="Zoomer">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+      </svg>
+    </button>
+    <div class="w-px h-5 mx-1" style="background: var(--border);"></div>
+    <button id="resetView" class="control-btn px-3 h-9 rounded-full flex items-center justify-center text-xs font-medium" aria-label="Centrer l'arbre" title="Recentrer la vue">
+      Centrer
+    </button>
+  </div>
+
+  <!-- Vue Statistiques -->
+  <div id="statsPanel" class="fixed inset-0 z-25 overflow-y-auto pt-24 md:pt-20 px-4 pb-12 select-text" style="display: none;">
+    <div class="max-w-5xl mx-auto">
+      <h2 class="font-display text-3xl font-bold mb-6" style="color: var(--fg);">Statistiques de la lignée</h2>
+      
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div class="stat-card text-center">
+          <div class="font-display text-3xl md:text-4xl font-bold" style="color: var(--accent);" id="statTotal">0</div>
+          <div class="text-xs md:text-sm mt-1" style="color: var(--muted);">Membres enregistrés</div>
+        </div>
+        <div class="stat-card text-center">
+          <div class="font-display text-3xl md:text-4xl font-bold" style="color: var(--accent);" id="statGenerations">0</div>
+          <div class="text-xs md:text-sm mt-1" style="color: var(--muted);">Générations</div>
+        </div>
+        <div class="stat-card text-center">
+          <div class="font-display text-3xl md:text-4xl font-bold" style="color: var(--accent);" id="statYears">0</div>
+          <div class="text-xs md:text-sm mt-1" style="color: var(--muted);">Années d'histoire</div>
+        </div>
+        <div class="stat-card text-center">
+          <div class="font-display text-3xl md:text-4xl font-bold" style="color: var(--success);" id="statLiving">0</div>
+          <div class="text-xs md:text-sm mt-1" style="color: var(--muted);">Membres vivants</div>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-6 mb-8">
+        <div class="stat-card">
+          <h3 class="font-semibold mb-4" style="color: var(--fg);">Répartition par génération</h3>
+          <div id="genDistribution" class="space-y-3"></div>
+        </div>
+
+        <div class="stat-card">
+          <h3 class="font-semibold mb-4" style="color: var(--fg);">Longévité documentée</h3>
+          <div id="lifespanChart" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <div class="stat-card mb-8">
+        <h3 class="font-semibold mb-4" style="color: var(--fg);">Frise temporelle globale</h3>
+        <div class="relative h-14 rounded-lg overflow-hidden" style="background: var(--bg); border: 1px solid var(--border);">
+          <div id="timelineOverview" class="absolute inset-0"></div>
+        </div>
+        <div class="flex justify-between mt-2 text-xs" style="color: var(--muted);">
+          <span>1638 (Arrivée en Nouvelle-France)</span>
+          <span>Présent</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <h3 class="font-semibold mb-4" style="color: var(--fg);">Prénoms récurrents de la famille</h3>
+        <div id="namesList" class="flex flex-wrap gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vue Timeline -->
+  <div id="timelinePanel" class="fixed inset-0 z-25 overflow-y-auto pt-24 md:pt-20 px-4 pb-12 select-text" style="display: none;">
+    <div class="max-w-3xl mx-auto">
+      <h2 class="font-display text-3xl font-bold mb-6" style="color: var(--fg);">Chronologie des générations</h2>
+      <div id="timelineContent" class="relative pl-6 border-l-2 space-y-6" style="border-color: var(--border);"></div>
+    </div>
+  </div>
+
+  <!-- Espace interactif de l'arbre -->
+  <div id="treeViewport" class="tree-viewport fixed inset-0 z-20 overflow-hidden">
+    <svg id="linesSvg" class="absolute inset-0 w-full h-full pointer-events-none" style="z-index: 1;"></svg>
+    <div id="treeContainer" class="absolute top-0 left-0" style="z-index: 2; transform-origin: 0 0;"></div>
+  </div>
+
+  <!-- Panneau de détails (Droite) -->
+  <aside id="detailPanel" class="panel fixed top-0 right-0 h-full w-full md:w-96 z-40 overflow-y-auto shadow-2xl select-text" style="background: var(--bg-subtle); border-left: 1px solid var(--border);">
+    <div class="p-6 md:p-8">
+      <div class="flex justify-between items-center mb-6">
+        <button id="closePanel" class="control-btn w-10 h-10 rounded-full flex items-center justify-center" aria-label="Fermer les détails">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+        <div class="flex gap-2">
+          <button id="addChildQuickBtn" class="control-btn px-3 h-10 rounded-full flex items-center justify-center text-xs font-medium gap-1" title="Ajouter un enfant">
+            <span>+ Enfant</span>
+          </button>
+          <button id="editMemberBtn" class="control-btn w-10 h-10 rounded-full flex items-center justify-center" aria-label="Modifier" title="Modifier">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+            </svg>
+          </button>
+          <button id="deleteMemberBtn" class="control-btn w-10 h-10 rounded-full flex items-center justify-center" aria-label="Supprimer" title="Supprimer" style="color: var(--danger);">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="panelContent"></div>
+    </div>
+  </aside>
+
+  <!-- Panneau de comparaison -->
+  <aside id="comparePanel" class="panel fixed top-0 right-0 h-full w-full md:w-[540px] z-40 overflow-y-auto shadow-2xl select-text" style="background: var(--bg-subtle); border-left: 1px solid var(--border);">
+    <div class="p-6 md:p-8">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="font-display text-2xl font-bold">Comparaison</h2>
+        <button id="closeCompare" class="control-btn w-10 h-10 rounded-full flex items-center justify-center" aria-label="Fermer la comparaison">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div>
+          <label class="text-xs mb-1 block" style="color: var(--muted);">Membre 1</label>
+          <select id="compareMember1" class="w-full text-sm">
+            <option value="">Sélectionner...</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs mb-1 block" style="color: var(--muted);">Membre 2</label>
+          <select id="compareMember2" class="w-full text-sm">
+            <option value="">Sélectionner...</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="compareContent"></div>
+    </div>
+  </aside>
+
+  <!-- Modale Ajout / Édition -->
+  <div id="modalOverlay" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.8);">
+    <div class="modal-content w-full max-w-lg rounded-2xl p-6 shadow-2xl" style="background: var(--card); border: 1px solid var(--border);">
+      <h2 id="modalTitle" class="font-display text-2xl font-bold mb-5">Ajouter un membre</h2>
+      
+      <form id="memberForm" class="space-y-4">
+        <div>
+          <label class="text-xs mb-1 block" style="color: var(--muted);">Nom complet *</label>
+          <input type="text" id="formName" class="w-full" placeholder="ex: Henri Gingras" required>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="text-xs mb-1 block" style="color: var(--muted);">Naissance</label>
+            <input type="text" id="formBirth" class="w-full" placeholder="ex: 1955 ou vivant">
+          </div>
+          <div>
+            <label class="text-xs mb-1 block" style="color: var(--muted);">Décès</label>
+            <input type="text" id="formDeath" class="w-full" placeholder="Vide si vivant, ou ?">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="text-xs mb-1 block" style="color: var(--muted);">Génération *</label>
+            <input type="number" id="formGeneration" class="w-full" min="1" max="50" required>
+          </div>
+          <div>
+            <label class="text-xs mb-1 block" style="color: var(--muted);">Parent direct</label>
+            <select id="formParent" class="w-full">
+              <option value="">Aucun (racine)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs mb-1 block" style="color: var(--muted);">Notes biographiques</label>
+          <textarea id="formNotes" class="w-full h-24 resize-none" placeholder="Informations historiques, lieux, profession..."></textarea>
+        </div>
+
+        <input type="hidden" id="formId">
+
+        <div class="flex gap-3 pt-3">
+          <button type="button" id="cancelModal" class="control-btn flex-1 py-2.5 rounded-xl font-medium">Annuler</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl font-medium" style="background: var(--accent); color: var(--bg);">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modale de confirmation personnalisée (remplace confirm/alert) -->
+  <div id="confirmModal" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.8);">
+    <div class="modal-content w-full max-w-sm rounded-2xl p-6 shadow-2xl" style="background: var(--card); border: 1px solid var(--border);">
+      <h3 id="confirmTitle" class="font-display text-xl font-bold mb-2">Confirmation</h3>
+      <p id="confirmMessage" class="text-sm mb-6" style="color: var(--muted);"></p>
+      <div class="flex gap-3">
+        <button id="confirmCancelBtn" class="control-btn flex-1 py-2.5 rounded-xl text-sm font-medium">Annuler</button>
+        <button id="confirmAcceptBtn" class="flex-1 py-2.5 rounded-xl text-sm font-medium" style="background: var(--danger); color: #fff;">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-sm font-medium shadow-xl transition-all duration-300 opacity-0 pointer-events-none" style="background: var(--card); border: 1px solid var(--accent); color: var(--fg);"></div>
+
+  <!-- Overlay fond sombre -->
+  <div id="overlay" class="fixed inset-0 z-35 bg-black/50 opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+  <script>
+    // Données initiales de la lignée Gingras
+    const initialFamilyData = [
+      { id: 1, name: "Charles Gingras", birth: "c.1638", death: "1710", generation: 1, parentId: null, notes: "Premier ancêtre de la lignée Gingras en Nouvelle-France. Arrivé au Canada vers 1660." },
+      { id: 2, name: "Jean Gingras", birth: "1678", death: "1742", generation: 2, parentId: 1, notes: "Fils de Charles. Établi dans la région de Québec." },
+      { id: 3, name: "Louis Gingras", birth: "1720", death: "1796", generation: 3, parentId: 2, notes: "Agriculteur dans la seigneurie de Beauport." },
+      { id: 4, name: "Joseph Gingras", birth: "1758", death: "1810", generation: 4, parentId: 3, notes: "A vécu durant la période de transition vers le régime britannique." },
+      { id: 5, name: "Jean-Baptiste Gingras", birth: "1791", death: "1833", generation: 5, parentId: 4, notes: "Courte vie, décédé à 42 ans." },
+      { id: 6, name: "Damase Gingras", birth: "1817", death: "?", generation: 6, parentId: 5, notes: "Date de décès non documentée." },
+      { id: 7, name: "Joseph Gingras", birth: "1850", death: "?", generation: 7, parentId: 6, notes: "Porte le même prénom que son arrière-grand-père." },
+      { id: 8, name: "Gaudiose Gingras", birth: "1880", death: "1931", generation: 8, parentId: 7, notes: "Prénom rare dans la famille. Décédé à 51 ans." },
+      { id: 9, name: "Georges Gingras", birth: "1907", death: "1964", generation: 9, parentId: 8, notes: "Né au début du 20e siècle. A vécu 57 ans." },
+      { id: 10, name: "Marcel Gingras", birth: "1926", death: "2018", generation: 10, parentId: 9, notes: "Longue vie de 92 ans. Témoin de nombreux changements historiques." },
+      { id: 11, name: "Yves Gingras", birth: "vivant", death: null, generation: 11, parentId: 10, notes: "Membre actuel de la famille. Père de Jason et Keven." },
+      { id: 12, name: "Jason Gingras", birth: "vivant", death: null, generation: 12, parentId: 11, notes: "Descendant de la 12e génération." },
+      { id: 13, name: "Keven Gingras", birth: "vivant", death: null, generation: 12, parentId: 11, notes: "Descendant de la 12e génération. Frère de Jason." }
+    ];
+
+    // État en mémoire
+    let familyData = JSON.parse(JSON.stringify(initialFamilyData));
+    let scale = 1;
+    let translateX = 0;
+    let translateY = 0;
+    let isDragging = false;
+    let startX = 0;
+    let startY = 0;
+    let selectedMemberId = null;
+    let nodePositions = new Map();
+    let showLines = true;
+    let isHorizontal = false;
+    let currentView = 'tree';
+    let searchQuery = '';
+    let confirmCallback = null;
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Éléments DOM
+    const treeViewport = document.getElementById('treeViewport');
+    const treeContainer = document.getElementById('treeContainer');
+    const linesSvg = document.getElementById('linesSvg');
+    const detailPanel = document.getElementById('detailPanel');
+    const panelContent = document.getElementById('panelContent');
+    const overlay = document.getElementById('overlay');
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const zoomLevel = document.getElementById('zoomLevel');
+    const sidePanel = document.getElementById('sidePanel');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const statsPanel = document.getElementById('statsPanel');
+    const timelinePanel = document.getElementById('timelinePanel');
+    const comparePanel = document.getElementById('comparePanel');
+    const zoomControls = document.getElementById('zoomControls');
+
+    // Utilitaire Toast
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 3000);
+    }
+
+    // Utilitaire Modale de confirmation
+    function showConfirm(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.add('open');
+    }
+
+    function closeConfirm() {
+      document.getElementById('confirmModal').classList.remove('open');
+      confirmCallback = null;
+    }
+
+    // Extraction d'année numérique
+    function parseYear(val) {
+      if (!val || val === '?' || val === 'vivant') return null;
+      const match = String(val).match(/\d{4}/);
+      return match ? parseInt(match[0], 10) : null;
+    }
+
+    function isMemberLiving(member) {
+      return member.birth === 'vivant' || !member.death;
+    }
+
+    // Initialisation
+    function init() {
+      populateFilters();
+      populateCompareSelects();
+      renderTree();
+      centerTree();
+      setupEventListeners();
+      animateNodes();
+    }
+
+    // Remplir les filtres
+    function populateFilters() {
+      const generations = [...new Set(familyData.map(m => m.generation))].sort((a, b) => a - b);
+      const filterGen = document.getElementById('filterGeneration');
+      const currentVal = filterGen.value;
+      filterGen.innerHTML = '<option value="">Toutes</option>';
+      generations.forEach(g => {
+        filterGen.innerHTML += `<option value="${g}">Génération ${g}</option>`;
+      });
+      if (currentVal) filterGen.value = currentVal;
+    }
+
+    // Remplir les sélecteurs de comparaison
+    function populateCompareSelects() {
+      const select1 = document.getElementById('compareMember1');
+      const select2 = document.getElementById('compareMember2');
+      const val1 = select1.value;
+      const val2 = select2.value;
+      const options = '<option value="">Sélectionner...</option>' + 
+        familyData.map(m => `<option value="${m.id}">G${m.generation} — ${m.name}</option>`).join('');
+      select1.innerHTML = options;
+      select2.innerHTML = options;
+      if (val1) select1.value = val1;
+      if (val2) select2.value = val2;
+    }
+
+    // Filtrage des données
+    function getFilteredData() {
+      let data = [...familyData];
+
+      const genFilter = document.getElementById('filterGeneration').value;
+      const periodFilter = document.getElementById('filterPeriod').value;
+      const statusFilter = document.getElementById('filterStatus').value;
+
+      if (genFilter) {
+        data = data.filter(m => m.generation === parseInt(genFilter, 10));
+      }
+
+      if (periodFilter) {
+        const [start, end] = periodFilter.split('-').map(n => parseInt(n, 10));
+        data = data.filter(m => {
+          const birthYear = m.birth === 'vivant' ? new Date().getFullYear() : parseYear(m.birth);
+          if (!birthYear) return false;
+          return birthYear >= start && birthYear <= end;
+        });
+      }
+
+      if (statusFilter === 'living') {
+        data = data.filter(m => isMemberLiving(m));
+      } else if (statusFilter === 'deceased') {
+        data = data.filter(m => !isMemberLiving(m));
+      }
+
+      return data;
+    }
+
+    // Rendu de l'arbre
+    function renderTree() {
+      treeContainer.innerHTML = '';
+      nodePositions.clear();
+
+      const nodeWidth = 210;
+      const nodeHeight = 96;
+      const verticalGap = 155;
+      const horizontalGap = 40;
+
+      const filteredData = getFilteredData();
+
+      if (filteredData.length === 0) {
+        treeContainer.innerHTML = `
+          <div class="p-6 rounded-2xl text-center w-72" style="background: var(--card); border: 1px solid var(--border); transform: translate(-50%, -50%);">
+            <p class="font-display text-xl mb-2">Aucun membre trouvé</p>
+            <p class="text-xs" style="color: var(--muted);">Modifiez vos filtres pour afficher l'arbre.</p>
+          </div>
+        `;
+        linesSvg.innerHTML = '';
+        return;
+      }
+
+      // Regrouper par génération
+      const generations = {};
+      filteredData.forEach(member => {
+        if (!generations[member.generation]) {
+          generations[member.generation] = [];
+        }
+        generations[member.generation].push(member);
+      });
+
+      const sortedGens = Object.keys(generations).map(Number).sort((a, b) => a - b);
+
+      // Calculer les coordonnées
+      sortedGens.forEach((gen, genIndex) => {
+        const members = generations[gen];
+        const totalSpan = members.length * nodeWidth + (members.length - 1) * horizontalGap;
+        const startOffset = -totalSpan / 2;
+
+        members.forEach((member, memberIndex) => {
+          if (isHorizontal) {
+            const x = genIndex * (nodeWidth + 90) + nodeWidth / 2;
+            const y = (memberIndex - (members.length - 1) / 2) * (nodeHeight + 45);
+            nodePositions.set(member.id, { x, y, width: nodeWidth, height: nodeHeight });
+          } else {
+            const x = startOffset + memberIndex * (nodeWidth + horizontalGap) + nodeWidth / 2;
+            const y = genIndex * verticalGap + nodeHeight / 2;
+            nodePositions.set(member.id, { x, y, width: nodeWidth, height: nodeHeight });
+          }
+        });
+      });
+
+      // Créer les cartes de nœuds
+      filteredData.forEach((member, index) => {
+        const pos = nodePositions.get(member.id);
+        if (!pos) return;
+
+        const node = document.createElement('div');
+        node.className = 'tree-node absolute visible';
+        node.style.left = `${pos.x - nodeWidth / 2}px`;
+        node.style.top = `${pos.y - nodeHeight / 2}px`;
+        node.style.width = `${nodeWidth}px`;
+        node.dataset.id = member.id;
+
+        const living = isMemberLiving(member);
+        const isSelected = selectedMemberId === member.id;
+
+        node.innerHTML = `
+          <div class="node-card p-3.5 rounded-xl ${isSelected ? 'selected' : ''}" tabindex="0" role="button" aria-label="Voir les détails de ${member.name}">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="generation-badge text-[11px] font-semibold px-2 py-0.5 rounded-full">G${member.generation}</span>
+              ${living ? '<span class="text-[11px] px-2 py-0.5 rounded-full font-medium" style="background: rgba(34, 197, 94, 0.18); color: #22c55e;">Vivant</span>' : ''}
+            </div>
+            <h3 class="font-display text-lg font-bold truncate leading-snug" style="color: var(--fg);">${member.name}</h3>
+            <p class="text-xs mt-0.5" style="color: var(--muted);">${member.birth || '?'}${member.death ? ` – ${member.death}` : ''}</p>
+          </div>
+        `;
+
+        const card = node.querySelector('.node-card');
+        card.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectMember(member.id);
+        });
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectMember(member.id);
+          }
+        });
+
+        treeContainer.appendChild(node);
+      });
+
+      applyTransform();
+      applySearchHighlight();
+    }
+
+    // Dessiner les lignes SVG synchronisées avec la transformation
+    function drawLines() {
+      linesSvg.innerHTML = '';
+      if (!showLines) return;
+
+      const filteredData = getFilteredData();
+      const visibleIds = new Set(filteredData.map(m => m.id));
+
+      // Déterminer les membres mis en évidence par la recherche
+      const matchingIds = getSearchMatchingIds();
+
+      filteredData.forEach(member => {
+        if (!member.parentId || !visibleIds.has(member.parentId)) return;
+
+        const childPos = nodePositions.get(member.id);
+        const parentPos = nodePositions.get(member.parentId);
+        if (!childPos || !parentPos) return;
+
+        let x1, y1, x2, y2, d;
+
+        if (isHorizontal) {
+          x1 = (parentPos.x + parentPos.width / 2) * scale + translateX;
+          y1 = parentPos.y * scale + translateY;
+          x2 = (childPos.x - childPos.width / 2) * scale + translateX;
+          y2 = childPos.y * scale + translateY;
+          const midX = (x1 + x2) / 2;
+          d = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+        } else {
+          x1 = parentPos.x * scale + translateX;
+          y1 = (parentPos.y + parentPos.height / 2) * scale + translateY;
+          x2 = childPos.x * scale + translateX;
+          y2 = (childPos.y - childPos.height / 2) * scale + translateY;
+          const midY = (y1 + y2) / 2;
+          d = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+        }
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', d);
+
+        let lineClass = 'tree-line';
+        if (matchingIds) {
+          if (matchingIds.has(member.id) && matchingIds.has(member.parentId)) {
+            lineClass += ' highlighted';
+          } else {
+            lineClass += ' dimmed';
+          }
+        } else if (selectedMemberId === member.id || selectedMemberId === member.parentId) {
+          lineClass += ' highlighted';
+        }
+
+        path.setAttribute('class', lineClass);
+        linesSvg.appendChild(path);
+      });
+    }
+
+    // Appliquer la transformation (Zoom & Pan)
+    function applyTransform() {
+      treeContainer.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+      zoomLevel.textContent = `${Math.round(scale * 100)}%`;
+      drawLines();
+    }
+
+    // Centrer l'arbre dans la fenêtre
+    function centerTree() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      scale = vw < 640 ? 0.8 : 0.95;
+
+      if (isHorizontal) {
+        translateX = 80;
+        translateY = vh / 2;
+      } else {
+        translateX = vw / 2;
+        translateY = 120;
+      }
+      applyTransform();
+    }
+
+    // Centrer sur un membre spécifique
+    function focusOnMember(id) {
+      const pos = nodePositions.get(id);
+      if (!pos) return;
+
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      translateX = vw / 2 - pos.x * scale;
+      translateY = vh / 2 - pos.y * scale;
+      applyTransform();
+    }
+
+    // Animation d'entrée
+    function animateNodes() {
+      if (prefersReducedMotion) return;
+      const nodes = treeContainer.querySelectorAll('.tree-node');
+      nodes.forEach((node, idx) => {
+        node.classList.remove('visible');
+        setTimeout(() => {
+          node.classList.add('visible');
+        }, idx * 45);
+      });
+    }
+
+    // Recherche et mise en évidence de la lignée
+    function getSearchMatchingIds() {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return null;
+
+      const directMatches = familyData.filter(m => 
+        m.name.toLowerCase().includes(q) || 
+        (m.notes && m.notes.toLowerCase().includes(q)) ||
+        String(m.birth).toLowerCase().includes(q)
+      );
+
+      const lineageIds = new Set();
+      directMatches.forEach(match => {
+        lineageIds.add(match.id);
+        // Ajouter les ancêtres
+        let curr = match;
+        while (curr && curr.parentId) {
+          lineageIds.add(curr.parentId);
+          curr = familyData.find(m => m.id === curr.parentId);
+        }
+        // Ajouter les descendants
+        const addDescendants = (parentId) => {
+          familyData.filter(m => m.parentId === parentId).forEach(child => {
+            lineageIds.add(child.id);
+            addDescendants(child.id);
+          });
+        };
+        addDescendants(match.id);
+      });
+
+      return lineageIds;
+    }
+
+    function applySearchHighlight() {
+      const matchingIds = getSearchMatchingIds();
+      const cards = treeContainer.querySelectorAll('.tree-node');
+
+      cards.forEach(node => {
+        const id = parseInt(node.dataset.id, 10);
+        const card = node.querySelector('.node-card');
+        card.classList.remove('highlighted', 'dimmed');
+
+        if (matchingIds) {
+          if (matchingIds.has(id)) {
+            card.classList.add('highlighted');
+          } else {
+            card.classList.add('dimmed');
+          }
+        }
+      });
+
+      drawLines();
+    }
+
+    // Sélectionner un membre et ouvrir le panneau de détails
+    function selectMember(id) {
+      const member = familyData.find(m => m.id === id);
+      if (!member) return;
+
+      selectedMemberId = id;
+
+      // Mettre à jour la classe selected
+      treeContainer.querySelectorAll('.tree-node').forEach(node => {
+        const card = node.querySelector('.node-card');
+        card.classList.toggle('selected', parseInt(node.dataset.id, 10) === id);
+      });
+      drawLines();
+
+      const parent = member.parentId ? familyData.find(m => m.id === member.parentId) : null;
+      const children = familyData.filter(m => m.parentId === member.id);
+      const siblings = member.parentId ? familyData.filter(m => m.parentId === member.parentId && m.id !== member.id) : [];
+
+      const bYear = parseYear(member.birth);
+      const dYear = parseYear(member.death);
+      let ageInfo = '';
+      if (bYear && dYear) {
+        ageInfo = `${dYear - bYear} ans`;
+      } else if (isMemberLiving(member)) {
+        ageInfo = 'En vie';
+      } else {
+        ageInfo = 'Durée non documentée';
+      }
+
+      panelContent.innerHTML = `
+        <div class="mb-6">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="generation-badge text-xs font-semibold px-3 py-1 rounded-full">Génération ${member.generation}</span>
+            ${isMemberLiving(member) ? '<span class="text-xs px-2.5 py-1 rounded-full font-medium" style="background: rgba(34, 197, 94, 0.18); color: #22c55e;">Vivant</span>' : ''}
+          </div>
+          <h2 class="font-display text-3xl font-bold leading-tight" style="color: var(--fg);">${member.name}</h2>
+          <p class="text-sm mt-1" style="color: var(--accent);">${member.birth || '?'} ${member.death ? `– ${member.death}` : ''} · ${ageInfo}</p>
+        </div>
+
+        <div class="p-4 rounded-xl mb-6" style="background: var(--card); border: 1px solid var(--border);">
+          <h4 class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--muted);">Notes biographiques</h4>
+          <p class="text-sm leading-relaxed" style="color: var(--fg);">${member.notes || 'Aucune note enregistrée pour ce membre.'}</p>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--muted);">Parent direct (G${member.generation - 1})</h4>
+            ${parent ? `
+              <button onclick="navigateToMember(${parent.id})" class="control-btn w-full p-3 rounded-xl text-left flex items-center justify-between">
+                <div>
+                  <div class="font-medium text-sm">${parent.name}</div>
+                  <div class="text-xs" style="color: var(--muted);">${parent.birth || '?'} – ${parent.death || 'Présent'}</div>
+                </div>
+                <span style="color: var(--accent);">→</span>
+              </button>
+            ` : `<p class="text-sm italic" style="color: var(--muted);">Ancêtre fondateur de la lignée</p>`}
+          </div>
+
+          ${siblings.length > 0 ? `
+            <div>
+              <h4 class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--muted);">Fratrie (${siblings.length})</h4>
+              <div class="space-y-2">
+                ${siblings.map(sib => `
+                  <button onclick="navigateToMember(${sib.id})" class="control-btn w-full p-3 rounded-xl text-left flex items-center justify-between">
+                    <div>
+                      <div class="font-medium text-sm">${sib.name}</div>
+                      <div class="text-xs" style="color: var(--muted);">${sib.birth || '?'}${sib.death ? ` – ${sib.death}` : ''}</div>
+                    </div>
+                    <span style="color: var(--accent);">→</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--muted);">Descendants directs (${children.length})</h4>
+            ${children.length > 0 ? `
+              <div class="space-y-2">
+                ${children.map(child => `
+                  <button onclick="navigateToMember(${child.id})" class="control-btn w-full p-3 rounded-xl text-left flex items-center justify-between">
+                    <div>
+                      <div class="font-medium text-sm">${child.name}</div>
+                      <div class="text-xs" style="color: var(--muted);">${child.birth || '?'}${child.death ? ` – ${child.death}` : ''}</div>
+                    </div>
+                    <span style="color: var(--accent);">→</span>
+                  </button>
+                `).join('')}
+              </div>
+            ` : `<p class="text-sm italic" style="color: var(--muted);">Aucun descendant enregistré</p>`}
+          </div>
+        </div>
+      `;
+
+      closeAllPanels();
+      detailPanel.classList.add('open');
+      overlay.classList.remove('opacity-0', 'pointer-events-none');
+    }
+
+    // Navigation croisée depuis le panneau latéral
+    window.navigateToMember = function(id) {
+      if (currentView !== 'tree') {
+        switchView('tree');
+      }
+      selectMember(id);
+      focusOnMember(id);
+    };
+
+    function closeAllPanels() {
+      detailPanel.classList.remove('open');
+      sidePanel.classList.remove('open');
+      comparePanel.classList.remove('open');
+      overlay.classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    // Basculer entre les vues (Arbre, Timeline, Stats)
+    function switchView(view) {
+      currentView = view;
+
+      const btns = {
+        tree: [document.getElementById('viewTree'), document.getElementById('viewTreeMobile')],
+        timeline: [document.getElementById('viewTimeline'), document.getElementById('viewTimelineMobile')],
+        stats: [document.getElementById('viewStats'), document.getElementById('viewStatsMobile')]
+      };
+
+      Object.keys(btns).forEach(k => {
+        btns[k].forEach(b => b && b.classList.toggle('active', k === view));
+      });
+
+      treeViewport.style.display = view === 'tree' ? 'block' : 'none';
+      zoomControls.style.display = view === 'tree' ? 'flex' : 'none';
+      timelinePanel.style.display = view === 'timeline' ? 'block' : 'none';
+      statsPanel.style.display = view === 'stats' ? 'block' : 'none';
+
+      if (view === 'timeline') renderTimeline();
+      if (view === 'stats') renderStats();
+      if (view === 'tree') {
+        renderTree();
+      }
+    }
+
+    // Rendu de la vue Timeline
+    function renderTimeline() {
+      const container = document.getElementById('timelineContent');
+      const sorted = [...familyData].sort((a, b) => a.generation - b.generation || a.id - b.id);
+
+      container.innerHTML = sorted.map(member => {
+        const living = isMemberLiving(member);
+        return `
+          <div class="relative pl-6">
+            <div class="absolute -left-[9px] top-4 w-4 h-4 rounded-full border-2" style="background: ${living ? '#22c55e' : 'var(--accent)'}; border-color: var(--bg);"></div>
+            <div onclick="navigateToMember(${member.id})" class="node-card p-4 rounded-xl">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <div class="flex items-center gap-2">
+                  <span class="generation-badge text-xs font-semibold px-2 py-0.5 rounded-full">G${member.generation}</span>
+                  <h3 class="font-display text-xl font-bold">${member.name}</h3>
+                </div>
+                <span class="text-xs font-medium px-2.5 py-1 rounded-full" style="background: var(--bg); color: var(--accent);">
+                  ${member.birth || '?'} ${member.death ? `– ${member.death}` : ''}
+                </span>
+              </div>
+              <p class="text-sm mt-2" style="color: var(--muted);">${member.notes || 'Aucune note.'}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Rendu de la vue Statistiques
+    function renderStats() {
+      const total = familyData.length;
+      const generations = [...new Set(familyData.map(m => m.generation))].sort((a, b) => a - b);
+      const livingCount = familyData.filter(m => isMemberLiving(m)).length;
+
+      const years = familyData.map(m => parseYear(m.birth)).filter(Boolean);
+      const minYear = years.length ? Math.min(...years) : 1638;
+      const spanYears = new Date().getFullYear() - minYear;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statGenerations').textContent = generations.length;
+      document.getElementById('statYears').textContent = spanYears;
+      document.getElementById('statLiving').textContent = livingCount;
+
+      // Distribution par génération
+      const genDist = document.getElementById('genDistribution');
+      const maxInGen = Math.max(...generations.map(g => familyData.filter(m => m.generation === g).length), 1);
+
+      genDist.innerHTML = generations.map(g => {
+        const members = familyData.filter(m => m.generation === g);
+        const pct = (members.length / maxInGen) * 100;
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span>Génération ${g} (${members.map(m => m.name.split(' ')[0]).join(', ')})</span>
+              <span style="color: var(--accent);">${members.length}</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: ${pct}%;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Durées de vie
+      const lifespans = familyData.map(m => {
+        const b = parseYear(m.birth);
+        const d = parseYear(m.death);
+        return (b && d) ? { name: m.name, age: d - b, gen: m.generation } : null;
+      }).filter(Boolean).sort((a, b) => b.age - a.age);
+
+      const lifespanChart = document.getElementById('lifespanChart');
+      if (lifespans.length === 0) {
+        lifespanChart.innerHTML = '<p class="text-sm" style="color: var(--muted);">Aucune durée de vie complète documentée.</p>';
+      } else {
+        lifespanChart.innerHTML = lifespans.map(item => `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span>${item.name} (G${item.gen})</span>
+              <span class="font-semibold" style="color: var(--accent);">${item.age} ans</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: ${Math.min(item.age, 100)}%;"></div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Frise temporelle globale
+      const overview = document.getElementById('timelineOverview');
+      const currentYear = new Date().getFullYear();
+      const totalSpan = currentYear - 1630;
+      overview.innerHTML = familyData.map(m => {
+        const b = m.birth === 'vivant' ? currentYear - 25 : parseYear(m.birth);
+        if (!b) return '';
+        const d = isMemberLiving(m) ? currentYear : (parseYear(m.death) || b + 40);
+        const left = Math.max(0, ((b - 1630) / totalSpan) * 100);
+        const width = Math.max(1.5, ((d - b) / totalSpan) * 100);
+        return `<div title="${m.name} (${m.birth} - ${m.death || 'Présent'})" class="absolute top-2 bottom-2 rounded opacity-75 hover:opacity-100 transition-opacity" style="left: ${left}%; width: ${width}%; background: var(--accent);"></div>`;
+      }).join('');
+
+      // Prénoms récurrents
+      const firstNames = {};
+      familyData.forEach(m => {
+        const first = m.name.split(' ')[0];
+        firstNames[first] = (firstNames[first] || 0) + 1;
+      });
+      const namesList = document.getElementById('namesList');
+      namesList.innerHTML = Object.entries(firstNames)
+        .sort((a, b) => b[1] - a[1])
+        .map(([name, count]) => `
+          <span class="px-3 py-1.5 rounded-full text-xs font-medium" style="background: var(--bg); border: 1px solid var(--border);">
+            ${name} <span style="color: var(--accent);">×${count}</span>
+          </span>
+        `).join('');
+    }
+
+    // Rendu de la comparaison
+    function renderComparison() {
+      const id1 = parseInt(document.getElementById('compareMember1').value, 10);
+      const id2 = parseInt(document.getElementById('compareMember2').value, 10);
+      const container = document.getElementById('compareContent');
+
+      if (!id1 || !id2) {
+        container.innerHTML = '<p class="text-sm text-center py-8" style="color: var(--muted);">Sélectionnez deux membres ci-dessus pour analyser leur lien généalogique.</p>';
+        return;
+      }
+
+      const m1 = familyData.find(m => m.id === id1);
+      const m2 = familyData.find(m => m.id === id2);
+      if (!m1 || !m2) return;
+
+      const genDiff = Math.abs(m1.generation - m2.generation);
+      const age1 = (parseYear(m1.birth) && parseYear(m1.death)) ? `${parseYear(m1.death) - parseYear(m1.birth)} ans` : (isMemberLiving(m1) ? 'Vivant' : '?');
+      const age2 = (parseYear(m2.birth) && parseYear(m2.death)) ? `${parseYear(m2.death) - parseYear(m2.birth)} ans` : (isMemberLiving(m2) ? 'Vivant' : '?');
+
+      container.innerHTML = `
+        <div class="p-4 rounded-xl mb-4 text-center" style="background: var(--card); border: 1px solid var(--accent);">
+          <div class="text-xs uppercase tracking-wider" style="color: var(--muted);">Écart générationnel</div>
+          <div class="font-display text-2xl font-bold mt-1" style="color: var(--accent);">
+            ${genDiff === 0 ? 'Même génération' : `${genDiff} génération${genDiff > 1 ? 's' : ''} d'écart`}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          ${[m1, m2].map((m, idx) => `
+            <div class="p-4 rounded-xl" style="background: var(--card); border: 1px solid var(--border);">
+              <span class="generation-badge text-xs font-semibold px-2 py-0.5 rounded-full">G${m.generation}</span>
+              <h3 class="font-display text-xl font-bold mt-2">${m.name}</h3>
+              <div class="mt-3 space-y-2 text-xs">
+                <div><span style="color: var(--muted);">Naissance :</span> ${m.birth || '?'}</div>
+                <div><span style="color: var(--muted);">Décès :</span> ${m.death || 'Présent'}</div>
+                <div><span style="color: var(--muted);">Durée :</span> <span style="color: var(--accent);">${idx === 0 ? age1 : age2}</span></div>
+              </div>
+              <p class="text-xs mt-3 pt-3 border-t leading-relaxed" style="border-color: var(--border); color: var(--muted);">${m.notes || 'Aucune note.'}</p>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // Ouvrir la modale Ajout / Modification
+    function openMemberModal(member = null, presetParentId = null) {
+      const form = document.getElementById('memberForm');
+      form.reset();
+
+      const parentSelect = document.getElementById('formParent');
+      parentSelect.innerHTML = '<option value="">Aucun (racine)</option>' +
+        familyData
+          .filter(m => !member || m.id !== member.id)
+          .map(m => `<option value="${m.id}">G${m.generation} — ${m.name}</option>`)
+          .join('');
+
+      if (member) {
+        document.getElementById('modalTitle').textContent = 'Modifier le membre';
+        document.getElementById('formId').value = member.id;
+        document.getElementById('formName').value = member.name;
+        document.getElementById('formBirth').value = member.birth || '';
+        document.getElementById('formDeath').value = member.death || '';
+        document.getElementById('formGeneration').value = member.generation;
+        document.getElementById('formParent').value = member.parentId || '';
+        document.getElementById('formNotes').value = member.notes || '';
+      } else {
+        document.getElementById('modalTitle').textContent = 'Ajouter un membre';
+        document.getElementById('formId').value = '';
+        if (presetParentId) {
+          const parent = familyData.find(m => m.id === presetParentId);
+          parentSelect.value = presetParentId;
+          document.getElementById('formGeneration').value = parent ? parent.generation + 1 : 1;
+        } else {
+          const maxGen = Math.max(...familyData.map(m => m.generation), 1);
+          document.getElementById('formGeneration').value = maxGen;
+        }
+      }
+
+      modalOverlay.classList.add('open');
+    }
+
+    // Suppression en cascade d'un membre et de ses descendants
+    function deleteMemberCascade(id) {
+      const toDelete = new Set([id]);
+      let added = true;
+      while (added) {
+        added = false;
+        familyData.forEach(m => {
+          if (m.parentId && toDelete.has(m.parentId) && !toDelete.has(m.id)) {
+            toDelete.add(m.id);
+            added = true;
+          }
+        });
+      }
+
+      familyData = familyData.filter(m => !toDelete.has(m.id));
+      selectedMemberId = null;
+      closeAllPanels();
+      populateFilters();
+      populateCompareSelects();
+      renderTree();
+      if (currentView === 'timeline') renderTimeline();
+      if (currentView === 'stats') renderStats();
+      showToast(`${toDelete.size} membre${toDelete.size > 1 ? 's supprimés' : ' supprimé'}.`);
+    }
+
+    // Configuration des écouteurs d'événements
+    function setupEventListeners() {
+      // Panneau latéral gauche
+      document.getElementById('menuToggle').addEventListener('click', () => {
+        closeAllPanels();
+        sidePanel.classList.add('open');
+        overlay.classList.remove('opacity-0', 'pointer-events-none');
+      });
+
+      document.getElementById('closeSidePanel').addEventListener('click', closeAllPanels);
+      document.getElementById('closePanel').addEventListener('click', closeAllPanels);
+      document.getElementById('closeCompare').addEventListener('click', closeAllPanels);
+      overlay.addEventListener('click', closeAllPanels);
+
+      // Onglets de vue
+      ['viewTree', 'viewTreeMobile'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => switchView('tree'));
+      });
+      ['viewTimeline', 'viewTimelineMobile'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => switchView('timeline'));
+      });
+      ['viewStats', 'viewStatsMobile'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => switchView('stats'));
+      });
+
+      // Recherche
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        clearSearchBtn.classList.toggle('hidden', !searchQuery);
+        applySearchHighlight();
+      });
+
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        searchQuery = '';
+        clearSearchBtn.classList.add('hidden');
+        applySearchHighlight();
+      });
+
+      // Filtres
+      ['filterGeneration', 'filterPeriod', 'filterStatus'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          renderTree();
+        });
+      });
+
+      document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+        document.getElementById('filterGeneration').value = '';
+        document.getElementById('filterPeriod').value = '';
+        document.getElementById('filterStatus').value = '';
+        renderTree();
+        showToast('Filtres réinitialisés');
+      });
+
+      // Orientation & Lignes
+      document.getElementById('toggleOrientation').addEventListener('click', () => {
+        isHorizontal = !isHorizontal;
+        treeViewport.classList.toggle('horizontal', isHorizontal);
+        document.getElementById('orientationLabel').textContent = isHorizontal ? 'Horizontal' : 'Vertical';
+        renderTree();
+        centerTree();
+      });
+
+      document.getElementById('toggleLines').addEventListener('click', () => {
+        showLines = !showLines;
+        document.getElementById('linesLabel').textContent = showLines ? 'Affichées' : 'Masquées';
+        drawLines();
+      });
+
+      // Zoom & Centrage
+      document.getElementById('zoomIn').addEventListener('click', () => {
+        scale = Math.min(2.2, scale + 0.15);
+        applyTransform();
+      });
+
+      document.getElementById('zoomOut').addEventListener('click', () => {
+        scale = Math.max(0.35, scale - 0.15);
+        applyTransform();
+      });
+
+      document.getElementById('resetView').addEventListener('click', () => {
+        centerTree();
+      });
+
+      // Drag & Drop sur le viewport
+      treeViewport.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.node-card')) return;
+        isDragging = true;
+        treeViewport.classList.add('dragging');
+        startX = e.clientX - translateX;
+        startY = e.clientY - translateY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        translateX = e.clientX - startX;
+        translateY = e.clientY - startY;
+        applyTransform();
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+        treeViewport.classList.remove('dragging');
+      });
+
+      // Touch drag sur mobile
+      treeViewport.addEventListener('touchstart', (e) => {
+        if (e.target.closest('.node-card') || e.touches.length !== 1) return;
+        isDragging = true;
+        startX = e.touches[0].clientX - translateX;
+        startY = e.touches[0].clientY - translateY;
+      }, { passive: true });
+
+      treeViewport.addEventListener('touchmove', (e) => {
+        if (!isDragging || e.touches.length !== 1) return;
+        translateX = e.touches[0].clientX - startX;
+        translateY = e.touches[0].clientY - startY;
+        applyTransform();
+      }, { passive: true });
+
+      treeViewport.addEventListener('touchend', () => {
+        isDragging = false;
+      });
+
+      // Zoom molette souris
+      treeViewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        const newScale = Math.min(2.2, Math.max(0.35, scale + delta));
+        
+        const rect = treeViewport.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+
+        translateX = mouseX - (mouseX - translateX) * (newScale / scale);
+        translateY = mouseY - (mouseY - translateY) * (newScale / scale);
+        scale = newScale;
+        applyTransform();
+      }, { passive: false });
+
+      // Ajout / Édition / Suppression de membre
+      document.getElementById('addMemberBtn').addEventListener('click', () => openMemberModal());
+
+      document.getElementById('addChildQuickBtn').addEventListener('click', () => {
+        if (selectedMemberId) openMemberModal(null, selectedMemberId);
+      });
+
+      document.getElementById('editMemberBtn').addEventListener('click', () => {
+        const member = familyData.find(m => m.id === selectedMemberId);
+        if (member) openMemberModal(member);
+      });
+
+      document.getElementById('deleteMemberBtn').addEventListener('click', () => {
+        const member = familyData.find(m => m.id === selectedMemberId);
+        if (!member) return;
+        showConfirm(
+          'Supprimer ce membre ?',
+          `Voulez-vous vraiment supprimer ${member.name} ainsi que tous ses descendants directs ?`,
+          () => deleteMemberCascade(member.id)
+        );
+      });
+
+      document.getElementById('cancelModal').addEventListener('click', () => {
+        modalOverlay.classList.remove('open');
+      });
+
+      // Mise à jour auto de la génération quand on choisit un parent
+      document.getElementById('formParent').addEventListener('change', (e) => {
+        const pid = parseInt(e.target.value, 10);
+        if (pid) {
+          const parent = familyData.find(m => m.id === pid);
+          if (parent) {
+            document.getElementById('formGeneration').value = parent.generation + 1;
+          }
+        }
+      });
+
+      // Soumission formulaire membre
+      document.getElementById('memberForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const idVal = document.getElementById('formId').value;
+        const name = document.getElementById('formName').value.trim();
+        const birth = document.getElementById('formBirth').value.trim() || '?';
+        const deathRaw = document.getElementById('formDeath').value.trim();
+        const death = deathRaw === '' ? null : deathRaw;
+        const generation = parseInt(document.getElementById('formGeneration').value, 10) || 1;
+        const parentVal = document.getElementById('formParent').value;
+        const parentId = parentVal ? parseInt(parentVal, 10) : null;
+        const notes = document.getElementById('formNotes').value.trim();
+
+        if (idVal) {
+          const idx = familyData.findIndex(m => m.id === parseInt(idVal, 10));
+          if (idx !== -1) {
+            familyData[idx] = { ...familyData[idx], name, birth, death, generation, parentId, notes };
+            showToast('Membre mis à jour');
+          }
+        } else {
+          const newId = familyData.length ? Math.max(...familyData.map(m => m.id)) + 1 : 1;
+          familyData.push({ id: newId, name, birth, death, generation, parentId, notes });
+          showToast('Membre ajouté à la lignée');
+        }
+
+        modalOverlay.classList.remove('open');
+        populateFilters();
+        populateCompareSelects();
+        renderTree();
+        if (selectedMemberId) selectMember(selectedMemberId);
+        if (currentView === 'timeline') renderTimeline();
+        if (currentView === 'stats') renderStats();
+      });
+
+      // Comparaison
+      document.getElementById('compareBtn').addEventListener('click', () => {
+        closeAllPanels();
+        renderComparison();
+        comparePanel.classList.add('open');
+        overlay.classList.remove('opacity-0', 'pointer-events-none');
+      });
+
+      document.getElementById('compareMember1').addEventListener('change', renderComparison);
+      document.getElementById('compareMember2').addEventListener('change', renderComparison);
+
+      // Export JSON
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        const dataStr = JSON.stringify(familyData, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'lignee-gingras.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Fichier JSON exporté');
+      });
+
+      // Import JSON
+      document.getElementById('importInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const parsed = JSON.parse(event.target.result);
+            if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].name) {
+              familyData = parsed;
+              selectedMemberId = null;
+              closeAllPanels();
+              populateFilters();
+              populateCompareSelects();
+              renderTree();
+              centerTree();
+              showToast('Arbre importé avec succès');
+            } else {
+              showToast('Format JSON invalide');
+            }
+          } catch (err) {
+            showToast('Erreur lors de la lecture du JSON');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Imprimer
+      document.getElementById('printBtn').addEventListener('click', () => {
+        closeAllPanels();
+        setTimeout(() => window.print(), 200);
+      });
+
+      // Réinitialiser les données d'origine
+      document.getElementById('resetDataBtn').addEventListener('click', () => {
+        showConfirm(
+          'Réinitialiser l\'arbre ?',
+          'Toutes vos modifications locales seront remplacées par la lignée Gingras d\'origine.',
+          () => {
+            familyData = JSON.parse(JSON.stringify(initialFamilyData));
+            selectedMemberId = null;
+            closeAllPanels();
+            populateFilters();
+            populateCompareSelects();
+            renderTree();
+            centerTree();
+            showToast('Arbre d\'origine restauré');
+          }
+        );
+      });
+
+      // Modale de confirmation boutons
+      document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+      document.getElementById('confirmAcceptBtn').addEventListener('click', () => {
+        if (confirmCallback) confirmCallback();
+        closeConfirm();
+      });
+
+      // Raccourcis clavier (Échap)
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          modalOverlay.classList.remove('open');
+          closeConfirm();
+          closeAllPanels();
+        }
+      });
+
+      // Redimensionnement fenêtre
+      window.addEventListener('resize', () => {
+        drawLines();
+      });
+    }
+
+    // Lancement
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
